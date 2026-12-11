@@ -1,0 +1,31 @@
+# Glossário — App Financeiro
+
+- **Movimentação**: conceito abstrato de entrada ou saída de dinheiro, prevista ou realizada.
+- **Tipo**: direção da movimentação — `entrada` ou `saída`.
+- **Categoria**: natureza da movimentação (ex: transporte, moradia, salário), identificada por id. Independente do `Tipo` — a mesma categoria pode aparecer em entradas e saídas (ex: transporte = vale-transporte recebido ou gasto com Uber). Categorias de **sistema** (ex: "Ajuste de saldo") são usadas só pelo app e não aparecem para escolha. Categoria com uso nunca é apagada, só **arquivada**.
+- **Regra de recorrência**: template que gera movimentações repetidas automaticamente (valor, dia do mês, periodicidade). É a fonte da verdade para meses abertos e futuros. Editar uma regra vale "a partir de um mês": a versão atual é encerrada e nasce uma nova, sem alterar meses fechados.
+- **Versão da regra**: cada regra criada por uma edição aponta para a anterior (`regraAnteriorId`). A listagem mostra só a versão vigente.
+- **Encerrar regra**: definir o último mês em que ela vale (`ativaAte`). É o que "excluir" faz quando a regra já tocou um mês fechado.
+- **Periodicidade**: define em quais meses uma regra roda — `mensal` (todo mês) ou `variável` (lista explícita de meses do ano, ex: `[1, 7]` para semestral). Substitui a ideia de enum fixo de bimestral/trimestral/semestral.
+- **Ocorrência**: a projeção calculada de uma regra, uma avulsa, um atraso ou um ajuste, num mês específico. Não é persistida diretamente — é gerada pelo motor a partir dos dados cadastrados. É o que a tela do mês exibe.
+- **Chave da ocorrência**: identidade de uma ocorrência, no formato `origem:origemId:AAAA-MM`. Como a ocorrência é recalculada, é por essa chave que resoluções e atrasos apontam para ela.
+- **Dia efetivo**: o dia da regra ajustado ao tamanho do mês (dia 31 em fevereiro = último dia de fevereiro).
+- **Exceção**: ajuste de **previsão** de uma ocorrência de regra num mês, sem alterar a regra. Pode sobrescrever valor/dia daquele mês ou cancelar a ocorrência (ela não aparece). Decidida antes do fato; pode ser hipotética.
+- **Avulsa**: movimentação que não vem de nenhuma regra — existe só naquele mês (pode ser um mês futuro).
+- **Resolução**: registro do que **de fato** aconteceu com uma ocorrência real. Pode ser *confirmada* (só em mês aberto) ou *inativada* (em mês aberto ou não iniciado).
+- **Confirmada**: a ocorrência entrou ou saiu do saldo. Pode ter um **valor real** diferente do previsto.
+- **Inativada (perdão)**: a ocorrência foi resolvida sem passar pelo saldo — ex: a conta foi paga por terceiros. Aparece riscada no mês, não entra no saldo e não vira atraso.
+- **Status da ocorrência**: `previsto` (sem resolução), `confirmado` ou `inativo`. Derivado da resolução, nunca armazenado.
+- **Pagamento antecipado**: pagar hoje algo previsto para um mês futuro. É registrado como uma avulsa confirmada no mês atual e a inativação da ocorrência futura, com o motivo "pago antecipadamente".
+- **Simulação**: grupo nomeado e independente de movimentações hipotéticas ("E se?"). Regras, avulsas e exceções podem pertencer a uma simulação; só entram no cálculo quando aquela simulação está ativa. Várias simulações podem coexistir e ser comparadas independentemente. Simulação nunca é resolvida nem fechada.
+- **Promoção**: transformar um "E se?" em dado real. Para cada regra da simulação, o usuário escolhe o **destino**: *criar nova*, *substituir* uma regra real existente (que é encerrada) ou *adicionar a uma existente* (o valor é somado e ela ganha uma nova versão).
+- **Ciclo do mês**: os registros de abertura e de fechamento de um mês. A **situação** do mês é derivada deles: `não iniciado` (sem abertura — só projeção), `aberto` (com abertura) ou `fechado` (com fechamento).
+- **Abertura do mês**: o momento em que o usuário inicia o mês informando o saldo atual. Vem pré-preenchido com o saldo final do mês anterior. Só é possível se o mês anterior estiver fechado.
+- **Saldo informado**: o saldo real que o usuário registrou na abertura.
+- **Ajuste de saldo**: ocorrência gerada automaticamente, já confirmada, quando o saldo informado é diferente do saldo herdado do mês anterior. Vale a diferença (entrada se maior, saída se menor). Não existe no primeiro mês de uso.
+- **Saldo inicial**: saldo final congelado do mês anterior; no primeiro mês de uso, o saldo informado.
+- **Fechamento do mês**: encerra o mês. Congela o **saldo final** (saldo inicial + confirmadas, sem previstas, inativadas nem simulações) e gera os atrasos. Mês fechado é imutável.
+- **Saldo final previsto**: saldo inicial + tudo o que não está inativo no mês, incluindo simulações ativas. Não é dinheiro real.
+- **Saldo real até agora**: saldo inicial + confirmadas.
+- **Reabertura**: desfaz o fechamento do último mês fechado, desde que nenhum atraso gerado por ele já tenha sido resolvido.
+- **Atraso**: ocorrência real que ficou `previsto` no fechamento do mês e é arrastada como uma nova ocorrência (dia 1) no mês seguinte, para não sumir do controle. Se também não for resolvido, empilha de novo, mantendo o mês em que a pendência apareceu pela primeira vez (**pendente desde**).
